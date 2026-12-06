@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// Solo los usuarios cuyo UID esté en la lista pueden leer y escribir.
+// El UID lo ves en la consola de Firebase → Authentication → Users (columna "User UID").
+// Así, aunque alguien se registrara con email/contraseña, no vería ningún dato.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isTrainer() {
+      return request.auth != null && request.auth.uid in [
+        'cWlrWnzQBFbsXLm8NuuOFozks202'
+      ];
+    }
+
+    match /{document=**} {
+      allow read, write: if isTrainer();
+    }
+  }
+}
