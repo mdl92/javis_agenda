@@ -75,6 +75,7 @@ groups/{id}        name, color, description, memberIds: [clientId]
 sessions/{id}      date 'YYYY-MM-DD', start, end, groupId, focus, notes,
                    exercises: [{ exerciseId, sets, reps, load, rest, notes }]
 trainingLogs/{id}  clientId, date, sessionId, groupId, focus, attended, rpe, notes
+users/{uid}        name, email   (nombre con el que la app saluda a cada cuenta)
 ```
 
 No hace falta crear índices compuestos: todas las consultas usan un único campo.
@@ -92,4 +93,6 @@ src/
   constants.js         nombre de la app, categorías de ejercicios, colores
 ```
 
-Para cambiar el nombre que aparece en la barra lateral, edita `APP_NAME` en `src/constants.js`.
+La barra lateral saluda a quien ha entrado con su nombre («Buenas tardes, Miriam»). El nombre se guarda en `users/{uid}`: la app lo pide la primera vez que alguien entra sin nombre y se puede cambiar desde el menú de la cuenta. También se puede poner a mano en la consola de Firebase (**Firestore Database > Datos > colección `users`**, documento con el UID de la cuenta y un campo `name`).
+
+`APP_NAME` en `src/constants.js` es el nombre que aparece en la pantalla de inicio de sesión.
