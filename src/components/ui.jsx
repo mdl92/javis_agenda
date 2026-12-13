@@ -208,9 +208,11 @@ export function RowActions({ onEdit, onDelete, name }) {
       <button className="icon-btn" onClick={stop(onEdit)} aria-label={`Editar ${name}`} title="Editar">
         <IconEdit size={19} />
       </button>
-      <button className="icon-btn icon-btn-danger" onClick={stop(onDelete)} aria-label={`Borrar ${name}`} title="Borrar">
-        <IconTrash size={19} />
-      </button>
+      {onDelete && (
+        <button className="icon-btn icon-btn-danger" onClick={stop(onDelete)} aria-label={`Borrar ${name}`} title="Borrar">
+          <IconTrash size={19} />
+        </button>
+      )}
     </div>
   )
 }

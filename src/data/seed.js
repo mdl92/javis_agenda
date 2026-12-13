@@ -21,14 +21,14 @@ export function buildSeed() {
   }
 
   const clients = {
-    c1: { name: 'Lucía Martínez', phone: '600 111 222', email: '', birthDate: '2008-04-12', level: 'Competición', notes: 'Torneos regionales sub-18.', active: true, injuries: [] },
-    c2: { name: 'Pablo Sánchez', phone: '600 333 444', email: '', birthDate: '2007-09-02', level: 'Competición', notes: '', active: true,
+    c1: { kind: 'jugador', name: 'Lucía Martínez', phone: '600 111 222', email: '', birthDate: '2008-04-12', level: 'Competición', notes: 'Torneos regionales sub-18.', active: true, injuries: [] },
+    c2: { kind: 'jugador', name: 'Pablo Sánchez', phone: '600 333 444', email: '', birthDate: '2007-09-02', level: 'Competición', notes: '', active: true,
       injuries: [{ id: 'i1', zone: 'Hombro derecho', description: 'Tendinopatía del supraespinoso', startDate: d(-10), endDate: '', status: 'activa', restrictions: 'Nada por encima de la cabeza. Sin lanzamientos con carga.' }] },
-    c3: { name: 'Marta Ruiz', phone: '', email: '', birthDate: '2009-01-20', level: 'Competición', notes: '', active: true, injuries: [] },
-    c4: { name: 'Javier López', phone: '', email: '', birthDate: '1985-06-30', level: 'Adulto', notes: 'Viene a mejorar condición física general.', active: true,
+    c3: { kind: 'jugador', name: 'Marta Ruiz', phone: '', email: '', birthDate: '2009-01-20', level: 'Competición', notes: '', active: true, injuries: [] },
+    c4: { kind: 'cliente', name: 'Javier López', phone: '', email: '', birthDate: '1985-06-30', level: 'Adulto', notes: 'Viene a mejorar condición física general.', active: true,
       injuries: [{ id: 'i2', zone: 'Tobillo izquierdo', description: 'Esguince grado I', startDate: d(-30), endDate: '', status: 'en recuperación', restrictions: 'Evitar saltos y cambios de dirección bruscos.' }] },
-    c5: { name: 'Ana Pérez', phone: '', email: '', birthDate: '1990-11-05', level: 'Adulto', notes: '', active: true, injuries: [] },
-    c6: { name: 'Hugo García', phone: '', email: '', birthDate: '2011-03-15', level: 'Infantil', notes: '', active: true, injuries: [] },
+    c5: { kind: 'cliente', name: 'Ana Pérez', phone: '', email: '', birthDate: '1990-11-05', level: 'Adulto', notes: '', active: true, injuries: [] },
+    c6: { kind: 'jugador', name: 'Hugo García', phone: '', email: '', birthDate: '2011-03-15', level: 'Infantil', notes: '', active: true, injuries: [] },
   }
 
   const groups = {
@@ -52,5 +52,17 @@ export function buildSeed() {
       exercises: [row('ex12', 8, '1'), row('ex10', 3, '15'), row('ex11', 2, '8 por lado')] },
   }
 
-  return { exercises, clients, groups, sessions, trainingLogs: {} }
+  // Cuestionarios de hoy para ver cómo funciona la revisión del entrenador
+  const today = todayISO()
+  const at = (h, m) => new Date(`${today}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime()
+  const wellness = {
+    [`c1_${today}`]: { clientId: 'c1', date: today, tennis: true, sleepHours: 8, sleepQuality: 4, fatigue: 2, soreness: 2, stress: 2, mood: 4, comment: '', createdAt: at(7, 45) },
+    [`c2_${today}`]: { clientId: 'c2', date: today, tennis: true, sleepHours: 5.5, sleepQuality: 2, fatigue: 4, soreness: 3, stress: 3, mood: 3, comment: 'Me he despertado varias veces, noto el hombro cargado.', createdAt: at(8, 10) },
+    [`c4_${today}`]: { clientId: 'c4', date: today, tennis: false, sleepHours: 7, sleepQuality: 3, fatigue: 3, soreness: 2, stress: 3, mood: 4, comment: '', createdAt: at(7, 20) },
+  }
+  const afterTraining = {
+    [`c1_${today}_tenis`]: { clientId: 'c1', date: today, type: 'tenis', rpe: 7, minutes: 90, feeling: 4, pain: false, painZone: '', comment: 'Mucho mejor con el revés cortado.', createdAt: at(12, 5) },
+  }
+
+  return { exercises, clients, groups, sessions, trainingLogs: {}, wellness, afterTraining, dayPlans: {}, users: {} }
 }

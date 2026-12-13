@@ -1,20 +1,172 @@
 rules_version = '2';
 
-// Solo los usuarios cuyo UID esté en la lista pueden leer y escribir.
-// El UID lo ves en la consola de Firebase → Authentication → Users (columna "User UID").
-// Así, aunque alguien se registrara con email/contraseña, no vería ningún dato.
+// Acceso por tipo de cuenta. El rol de cada persona está en users/{UID}.role:
+//   - 'preparador': lee y escribe todo.
+//   - 'entrenador' (de tenis): crea y edita fichas de jugador (kind: 'jugador'),
+//     les da acceso a la app, lee sus cuestionarios de tenis, los marca como
+//     leídos y envía planes del día.
+//   - 'jugador': su ficha, sus cuestionarios y los planes que le envían.
+//     Lo usan tanto los jugadores de tenis como los clientes de solo físico.
+// La cuenta principal del preparador (ADMIN) tiene siempre acceso completo,
+// aunque su ficha no tenga rol, para que nunca pueda quedarse fuera.
+// Las cuentas de entrenador de tenis se crean a mano en la consola de Firebase:
+// Authentication → Add user, y luego en Firestore users/{UID} con role: 'entrenador'.
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isTrainer() {
-      return request.auth != null && request.auth.uid in [
-        'cWlrWnzQBFbsXLm8NuuOFozks202'
-      ];
+    function signedIn() {
+      return request.auth != null;
     }
 
+    function isAdmin() {
+      return signedIn() && request.auth.uid == 'cWlrWnzQBFbsXLm8NuuOFozks202';
+    }
+
+    function me() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function role() {
+      return signedIn() && exists(me()) ? get(me()).data.get('role', '') : '';
+    }
+
+    function isPreparador() {
+      return isAdmin() || role() == 'preparador';
+    }
+
+    function isEntrenador() {
+      return role() == 'entrenador';
+    }
+
+    function isJugador() {
+      return role() == 'jugador';
+    }
+
+    function isStaff() {
+      return isPreparador() || isEntrenador();
+    }
+
+    // Ficha (clients/{id}) del jugador que ha entrado
+    function myClientId() {
+      return get(me()).data.get('clientId', '');
+    }
+
+    function clientDoc(id) {
+      return /databases/$(database)/documents/clients/$(id);
+    }
+
+    function isPlayerClient(id) {
+      return exists(clientDoc(id)) && get(clientDoc(id)).data.get('kind', 'jugador') == 'jugador';
+    }
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // La cuenta principal lo puede todo
     match /{document=**} {
-      allow read, write: if isTrainer();
+      allow read, write: if isAdmin();
+    }
+
+    // Fichas de usuario (rol y ficha de jugador a la que está unida)
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isPreparador());
+
+      // Dar acceso a la app: el preparador a cualquier ficha, el entrenador solo a jugadores de tenis.
+      // Cada uno puede además crear su propia ficha sin rol (al poner su nombre).
+      allow create: if (isPreparador() && request.resource.data.role == 'jugador')
+                    || (isEntrenador() && request.resource.data.role == 'jugador'
+                        && isPlayerClient(request.resource.data.clientId))
+                    || (request.auth.uid == uid && !('role' in request.resource.data));
+
+      // Cada uno cambia su nombre, nunca su rol
+      allow update: if (request.auth.uid == uid && changed().hasOnly(['name', 'email', 'updatedAt']))
+                    || (isPreparador() && resource.data.role == 'jugador' && request.resource.data.role == 'jugador');
+
+      // Quitar el acceso
+      allow delete: if resource.data.role == 'jugador'
+                    && (isPreparador() || (isEntrenador() && isPlayerClient(resource.data.clientId)));
+    }
+
+    // Fichas de jugador (kind 'jugador') y de cliente de solo físico (kind 'cliente')
+    match /clients/{id} {
+      allow read: if isPreparador()
+                  || (isEntrenador() && resource.data.kind == 'jugador')
+                  || (isJugador() && myClientId() == id);
+      allow create: if isPreparador()
+                    || (isEntrenador() && request.resource.data.kind == 'jugador');
+      allow update: if isPreparador()
+                    || (isEntrenador() && resource.data.kind == 'jugador'
+                        && request.resource.data.kind == 'jugador');
+      allow delete: if isPreparador();
+    }
+
+    // Cuestionario de descanso: wellness/{clientId}_{fecha}
+    match /wellness/{id} {
+      allow read: if isPreparador()
+                  || (isEntrenador() && resource.data.tennis == true)
+                  || (isJugador() && id.matches(myClientId() + '_.*'));
+
+      allow create: if isJugador()
+                    && request.resource.data.clientId == myClientId()
+                    && id == myClientId() + '_' + request.resource.data.date
+                    && request.resource.data.tennis == isPlayerClient(myClientId())
+                    && !('seenBy' in request.resource.data);
+
+      // El jugador cambia sus respuestas; el entrenador solo pone o quita su «leído»
+      allow update: if isPreparador()
+                    || (isJugador() && resource.data.clientId == myClientId()
+                        && !changed().hasAny(['seenBy', 'clientId', 'date', 'tennis']))
+                    || (isEntrenador() && resource.data.tennis == true
+                        && changed().hasOnly(['seenBy', 'updatedAt'])
+                        && request.resource.data.seenBy.diff(resource.data.get('seenBy', {})).affectedKeys().hasOnly(['entrenador']));
+    }
+
+    // Cuestionario después de entrenar: afterTraining/{clientId}_{fecha}_{tenis|fisico}
+    match /afterTraining/{id} {
+      allow read: if isPreparador()
+                  || (isEntrenador() && resource.data.type == 'tenis')
+                  || (isJugador() && id.matches(myClientId() + '_.*'));
+
+      allow create: if isJugador()
+                    && request.resource.data.clientId == myClientId()
+                    && request.resource.data.type in ['tenis', 'fisico']
+                    && id == myClientId() + '_' + request.resource.data.date + '_' + request.resource.data.type
+                    && !('seen' in request.resource.data);
+
+      allow update: if isPreparador()
+                    || (isJugador() && resource.data.clientId == myClientId()
+                        && !changed().hasAny(['seen', 'clientId', 'date', 'type']))
+                    || (isEntrenador() && resource.data.type == 'tenis'
+                        && changed().hasOnly(['seen', 'updatedAt']));
+    }
+
+    // Plan del día: lo escribe el entrenador o el preparador y lo ven sus destinatarios
+    match /dayPlans/{id} {
+      allow read: if isStaff()
+                  || (isJugador() && myClientId() in resource.data.recipientIds);
+      allow create: if isStaff() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if isPreparador()
+                            || (isEntrenador() && resource.data.authorId == request.auth.uid);
+    }
+
+    // Datos de entrenamiento físico: el preparador los gestiona, el entrenador de tenis los consulta
+    match /exercises/{id} {
+      allow read: if isStaff();
+      allow write: if isPreparador();
+    }
+    match /groups/{id} {
+      allow read: if isStaff();
+      allow write: if isPreparador();
+    }
+    match /sessions/{id} {
+      allow read: if isStaff();
+      allow write: if isPreparador();
+    }
+    match /trainingLogs/{id} {
+      allow read: if isStaff();
+      allow write: if isPreparador();
     }
   }
 }

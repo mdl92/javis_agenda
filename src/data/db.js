@@ -16,6 +16,7 @@ import {
   doc,
   getDocs,
   writeBatch,
+  setDoc,
 } from 'firebase/firestore'
 import { firestore, isFirebaseConfigured } from '../firebase'
 import { buildSeed } from './seed'
@@ -26,6 +27,10 @@ export const COL = {
   groups: 'groups',
   sessions: 'sessions',
   logs: 'trainingLogs',
+  users: 'users',
+  wellness: 'wellness', // cuestionario de descanso de cada mañana
+  afterTraining: 'afterTraining', // cuestionario después de entrenar (tenis o físico)
+  plans: 'dayPlans', // plan del día que envía el entrenador o el preparador
 }
 
 export const isDemo = !isFirebaseConfigured
@@ -46,6 +51,16 @@ const fs = {
       },
     )
   },
+  subscribeDoc(name, id, cb, onError) {
+    return onSnapshot(
+      doc(firestore, name, id),
+      (snap) => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+      (err) => {
+        console.error(err)
+        onError?.(err)
+      },
+    )
+  },
   async create(name, data) {
     const ref = await addDoc(collection(firestore, name), { ...data, createdAt: Date.now() })
     return ref.id
@@ -57,6 +72,10 @@ const fs = {
   },
   async update(name, id, data) {
     await updateDoc(doc(firestore, name, id), { ...data, updatedAt: Date.now() })
+  },
+  // Crea o completa un documento con un id elegido
+  async set(name, id, data) {
+    await setDoc(doc(firestore, name, id), { ...data, updatedAt: Date.now() }, { merge: true })
   },
   async remove(name, id) {
     await deleteDoc(doc(firestore, name, id))
@@ -133,6 +152,15 @@ const local = {
     queueMicrotask(run)
     return () => listeners.delete(run)
   },
+  subscribeDoc(name, id, cb) {
+    const run = () => {
+      const d = load()[name]?.[id]
+      cb(d ? { id, ...d } : null)
+    }
+    listeners.add(run)
+    queueMicrotask(run)
+    return () => listeners.delete(run)
+  },
   async create(name, data) {
     const s = load()
     const id = newId()
@@ -149,6 +177,12 @@ const local = {
   async update(name, id, data) {
     const s = load()
     s[name] = { ...s[name], [id]: { ...s[name][id], ...data, updatedAt: Date.now() } }
+    save()
+  },
+  async set(name, id, data) {
+    const s = load()
+    const prev = s[name]?.[id]
+    s[name] = { ...s[name], [id]: { createdAt: Date.now(), ...prev, ...data, updatedAt: Date.now() } }
     save()
   },
   async remove(name, id) {
@@ -181,9 +215,11 @@ export function resetDemo() {
 const impl = isDemo ? local : fs
 
 export const subscribe = (...a) => impl.subscribe(...a)
+export const subscribeDoc = (...a) => impl.subscribeDoc(...a)
 export const create = (...a) => impl.create(...a)
 export const createMany = (...a) => impl.createMany(...a)
 export const update = (...a) => impl.update(...a)
+export const set = (...a) => impl.set(...a)
 export const remove = (...a) => impl.remove(...a)
 export const find = (...a) => impl.find(...a)
 export const removeWhere = (...a) => impl.removeWhere(...a)

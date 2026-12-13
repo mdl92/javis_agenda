@@ -4,7 +4,7 @@ import AuthGate, { logout, useUser } from './auth/AuthGate'
 import { MasterDataProvider, useMasterData } from './data/hooks'
 import { isDemo, resetDemo } from './data/db'
 import { todayISO } from './utils/dates'
-import { IconDay, IconDumbbell, IconGroups, IconMore, IconUser, IconWeek, Logo } from './components/icons'
+import { IconDay, IconDumbbell, IconGroups, IconMore, IconThumb, IconUser, IconWeek, Logo } from './components/icons'
 import WeekView from './pages/WeekView'
 import DayView from './pages/DayView'
 import GroupsPage from './pages/GroupsPage'
@@ -12,18 +12,32 @@ import GroupDetail from './pages/GroupDetail'
 import ExercisesPage from './pages/ExercisesPage'
 import ClientsPage from './pages/ClientsPage'
 import ClientDetail from './pages/ClientDetail'
+import CoachToday from './pages/CoachToday'
+import PlayerHome from './pages/PlayerHome'
 
+// Secciones del menú y qué tipos de cuenta las ven
 const NAV = [
-  { to: '/semana', label: 'Semana', icon: IconWeek },
-  { to: `/dia/${todayISO()}`, match: '/dia', label: 'Día', icon: IconDay },
-  { to: '/grupos', label: 'Grupos', icon: IconGroups },
-  { to: '/ejercicios', label: 'Ejercicios', icon: IconDumbbell },
-  { to: '/clientes', label: 'Clientes', icon: IconUser },
+  { to: '/semana', label: 'Semana', icon: IconWeek, roles: ['preparador'] },
+  { to: `/dia/${todayISO()}`, match: '/dia', label: 'Día', icon: IconDay, roles: ['preparador'] },
+  { to: '/grupos', label: 'Grupos', icon: IconGroups, roles: ['preparador'] },
+  { to: '/ejercicios', label: 'Ejercicios', icon: IconDumbbell, roles: ['preparador'] },
+  { to: '/clientes', label: 'Clientes', icon: IconUser, roles: ['preparador'] },
+  { to: '/seguimiento', label: 'Seguimiento', icon: IconThumb, roles: ['preparador'] },
+  { to: '/hoy', label: 'Hoy', icon: IconDay, roles: ['entrenador'] },
+  { to: '/jugadores', label: 'Jugadores', icon: IconUser, roles: ['entrenador'] },
 ]
 
-function NavLinks({ className }) {
+// Página de inicio de cada tipo de cuenta
+const HOME = { preparador: '/semana', entrenador: '/hoy', jugador: '/inicio' }
+
+function useNav() {
+  const { role } = useUser()
+  return NAV.filter((n) => n.roles.includes(role))
+}
+
+function NavLinks({ items, className }) {
   const location = useLocation()
-  return NAV.map(({ to, match, label, icon: Icon }) => (
+  return items.map(({ to, match, label, icon: Icon }) => (
     <NavLink
       key={label}
       to={to}
@@ -85,7 +99,10 @@ function AccountInfo() {
 function Layout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
-  const { error } = useMasterData()
+  const error = useMasterData()?.error
+  const { role } = useUser()
+  const nav = useNav()
+  const home = HOME[role]
 
   // El menú de los tres puntos se cierra al tocar fuera de él o al pulsar Escape
   useEffect(() => {
@@ -107,9 +124,11 @@ function Layout() {
       {/* Escritorio: barra lateral */}
       <aside className="sidebar">
         <div className="brand"><Logo size={34} /> <Greeting /></div>
-        <nav className="side-nav">
-          <NavLinks className="nav-link" />
-        </nav>
+        {nav.length > 1 && (
+          <nav className="side-nav">
+            <NavLinks items={nav} className="nav-link" />
+          </nav>
+        )}
         <div className="sidebar-foot">
           <AccountInfo />
         </div>
@@ -137,34 +156,54 @@ function Layout() {
           </div>
         )}
         <Routes>
-          <Route path="/" element={<Navigate to="/semana" replace />} />
-          <Route path="/semana" element={<WeekView />} />
-          <Route path="/dia" element={<DayView />} />
-          <Route path="/dia/:date" element={<DayView />} />
-          <Route path="/grupos" element={<GroupsPage />} />
-          <Route path="/grupos/:id" element={<GroupDetail />} />
-          <Route path="/ejercicios" element={<ExercisesPage />} />
-          <Route path="/clientes" element={<ClientsPage />} />
-          <Route path="/clientes/:id" element={<ClientDetail />} />
-          <Route path="*" element={<Navigate to="/semana" replace />} />
+          {role === 'preparador' && (
+            <>
+              <Route path="/semana" element={<WeekView />} />
+              <Route path="/dia" element={<DayView />} />
+              <Route path="/dia/:date" element={<DayView />} />
+              <Route path="/grupos" element={<GroupsPage />} />
+              <Route path="/grupos/:id" element={<GroupDetail />} />
+              <Route path="/ejercicios" element={<ExercisesPage />} />
+              <Route path="/clientes" element={<ClientsPage />} />
+              <Route path="/clientes/:id" element={<ClientDetail />} />
+              <Route path="/seguimiento" element={<CoachToday />} />
+            </>
+          )}
+          {role === 'entrenador' && (
+            <>
+              <Route path="/hoy" element={<CoachToday />} />
+              <Route path="/jugadores" element={<ClientsPage />} />
+            </>
+          )}
+          {role === 'jugador' && <Route path="/inicio" element={<PlayerHome />} />}
+          <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>
       </main>
 
       {/* Móvil: pestañas inferiores */}
-      <nav className="tabbar" aria-label="Secciones">
-        <NavLinks className="tab-link" />
-      </nav>
+      {nav.length > 1 && (
+        <nav className="tabbar" aria-label="Secciones">
+          <NavLinks items={nav} className="tab-link" />
+        </nav>
+      )}
     </div>
   )
+}
+
+// Ejercicios, jugadores y grupos solo se cargan para quien puede leerlos todos.
+// Los jugadores leen únicamente sus propios datos.
+function RoleData({ children }) {
+  const { role } = useUser()
+  return role === 'jugador' ? children : <MasterDataProvider role={role}>{children}</MasterDataProvider>
 }
 
 export default function App() {
   return (
     <HashRouter>
       <AuthGate>
-        <MasterDataProvider>
+        <RoleData>
           <Layout />
-        </MasterDataProvider>
+        </RoleData>
       </AuthGate>
     </HashRouter>
   )

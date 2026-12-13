@@ -75,7 +75,10 @@ groups/{id}        name, color, description, memberIds: [clientId]
 sessions/{id}      date 'YYYY-MM-DD', start, end, groupId, focus, notes,
                    exercises: [{ exerciseId, sets, reps, load, rest, notes }]
 trainingLogs/{id}  clientId, date, sessionId, groupId, focus, attended, rpe, notes
-users/{uid}        name, email   (nombre con el que la app saluda a cada cuenta)
+users/{uid}        name, email, role, clientId   (nombre, tipo de cuenta y, en jugadores, su ficha)
+wellness/{clientId}_{fecha}               descanso de la mañana y seenBy.entrenador
+afterTraining/{clientId}_{fecha}_{tipo}   después de entrenar (tenis o fisico) y seen
+dayPlans           date, time, objectives, content, recipientIds, authorId, authorRole
 ```
 
 No hace falta crear índices compuestos: todas las consultas usan un único campo.
@@ -94,5 +97,27 @@ src/
 ```
 
 La barra lateral saluda a quien ha entrado con su nombre («Buenas tardes, Miriam»). El nombre se guarda en `users/{uid}`: la app lo pide la primera vez que alguien entra sin nombre y se puede cambiar desde el menú de la cuenta. También se puede poner a mano en la consola de Firebase (**Firestore Database > Datos > colección `users`**, documento con el UID de la cuenta y un campo `name`).
+
+### Tipos de cuenta
+
+Cada cuenta tiene un rol en `users/{uid}.role`:
+
+- **preparador**: acceso completo. La cuenta principal (UID fijo en `firestore.rules` y en `src/constants.js`) lo tiene siempre, aunque su ficha no tenga rol. Crea fichas de jugador de tenis y de cliente de solo físico. En **Seguimiento** lee el descanso de todos y el cuestionario de después del físico, los marca como leídos y envía planes del día.
+- **entrenador** (de tenis): en **Hoy** lee el cuestionario de descanso de sus jugadores y lo marca como leído, envía el plan del día y revisa el cuestionario después del entrenamiento de tenis. En **Jugadores** crea y edita fichas de jugador.
+- **jugador**: lo usan jugadores y clientes. Cada mañana responde cómo ha descansado, ve las instrucciones del día y después de entrenar cuenta cómo le ha ido. Su ficha lleva `clientId`, el id de su documento en `clients`. Cuando el entrenador o el preparador marcan algo como leído, el jugador ve «Leído por» y el nombre de quien lo ha leído (el campo `name` de su ficha en `users`).
+
+Las fichas tienen `kind`: `jugador` (tenis y físico) o `cliente` (solo físico). Las fichas antiguas sin tipo pasan a `jugador` la primera vez que entra el preparador.
+
+Para dar acceso a la app basta con poner el email al crear la ficha: le llega un correo para elegir su contraseña. A una ficha que ya existe se le da acceso desde **Editar datos > Acceso a la app**.
+
+Las cuentas de entrenador de tenis se crean a mano:
+
+1. En **Authentication > Users > Add user**, con su email y una contraseña provisional. Copia el **User UID**.
+2. En **Firestore Database > Datos > colección `users`**, crea un documento cuyo ID sea ese UID, con los campos `name` (texto), `email` (texto) y `role` (texto, valor `entrenador`).
+3. Desde la pantalla de entrada, la persona puede usar «He olvidado la contraseña» para poner la suya.
+
+Una cuenta sin rol puede entrar pero solo ve un aviso de que aún no tiene acceso.
+
+En modo demo se puede probar cada rol desde la consola del navegador con `localStorage.setItem('planner-demo-role', 'entrenador')` (o `jugador`, o `preparador`) y recargando. Con `planner-demo-client` se elige qué ficha usa el jugador (por defecto `c1`).
 
 `APP_NAME` en `src/constants.js` es el nombre que aparece en la pantalla de inicio de sesión.

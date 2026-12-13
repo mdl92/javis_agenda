@@ -64,8 +64,10 @@ export default function GroupsPage() {
                       </span>
                     </td>
                     <td data-label="Personas">
-                      {members.length === 1 ? 'Individual' : plural(members.length, 'persona', 'personas')}
-                      <div className="muted small">{members.map((m) => m.name.split(' ')[0]).join(', ')}</div>
+                      <div>
+                        {members.length === 1 ? 'Individual' : plural(members.length, 'persona', 'personas')}
+                        <div className="muted small">{members.map((m) => m.name.split(' ')[0]).join(', ')}</div>
+                      </div>
                     </td>
                     <td data-label="Lesiones">
                       {injured.length ? (
@@ -76,10 +78,10 @@ export default function GroupsPage() {
                     </td>
                     <td data-label="Próxima">
                       {next ? (
-                        <>
+                        <div>
                           {weekdayLong(next.date)} {dayMonth(next.date)}, {next.start}
                           {next.focus && <div className="muted small">{next.focus}</div>}
-                        </>
+                        </div>
                       ) : (
                         <span className="muted">Sin programar</span>
                       )}

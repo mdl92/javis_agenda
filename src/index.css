@@ -455,6 +455,85 @@ input::-webkit-date-and-time-value { text-align: left; }
 .splash { min-height: 100vh; display: grid; place-items: center; color: var(--muted); }
 
 /* =========================================================
+   Cuestionarios, revisión y plan del día
+   ========================================================= */
+.segmented-block { display: flex; width: 100%; }
+.segmented-block button { flex: 1; padding: 9px 12px; }
+.segmented button.active { background: var(--plum); color: #fff; }
+
+.access-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.access-box h3 { font-size: 1rem; margin-bottom: 4px; }
+.access-box p { margin: 0 0 10px; }
+.danger-link { color: var(--error-ink); }
+
+.panel-pad { padding: 20px 22px; }
+.chips-wrap { flex-wrap: wrap; }
+
+/* Escala de botones del 1 al 5 (o del 0 al 10) */
+.scale-buttons { display: flex; gap: 8px; }
+.scale-buttons button {
+  flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--plum); font-weight: 650; font-size: 1rem;
+  transition: background 0.12s, border-color 0.12s;
+}
+.scale-buttons button:hover { border-color: var(--plum); }
+.scale-buttons button.active { background: var(--plum); border-color: var(--plum); color: #fff; }
+.scale-wide { gap: 4px; }
+.scale-wide button { height: 40px; border-radius: 10px; font-size: 0.92rem; }
+.scale-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); margin-top: 5px; }
+.scale-ends strong { color: var(--plum); font-weight: 650; }
+.checkin-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* Respuestas en pocas líneas; los valores preocupantes en naranja oscuro */
+.answers { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+.answer { font-weight: 650; color: var(--ink); font-size: 0.95rem; white-space: nowrap; }
+.answer-label { font-weight: 500; color: var(--muted); margin-right: 3px; }
+.answer.is-worrying, .answer.is-worrying .answer-label { color: var(--error-ink); }
+.answer-comment { flex-basis: 100%; margin: 4px 0 0; color: var(--ink); font-size: 0.93rem; }
+
+/* Listas de revisión del entrenador */
+.review-section { margin-bottom: 34px; }
+.review-list { list-style: none; margin: 0; padding: 0; }
+.review-row { display: grid; grid-template-columns: 210px 1fr auto; gap: 18px; align-items: center; padding: 16px 20px; }
+.review-row + .review-row { border-top: 1px solid var(--line); }
+.review-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.review-who strong { color: var(--plum); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-missing { margin: 10px 2px 0; }
+
+.seen-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--plum); font-weight: 600; font-size: 0.88rem; white-space: nowrap;
+}
+.seen-btn:hover { border-color: var(--plum); }
+.seen-btn.is-seen { background: var(--mustard); border-color: var(--mustard); color: var(--plum); }
+.seen-note { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 0.88rem; color: var(--muted); }
+.seen-note.is-seen { color: var(--plum); font-weight: 600; }
+.seen-note.is-seen svg { color: var(--berry); }
+
+/* Plan del día */
+.plan-list { display: grid; gap: 14px; }
+.plan-view { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; }
+.plan-view-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 10px; }
+.plan-view-head > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.plan-view-head strong { color: var(--plum); }
+.plan-view-side { display: flex; align-items: baseline; gap: 14px; }
+.plan-time { font-weight: 700; color: var(--berry); font-variant-numeric: tabular-nums; }
+.plan-fields { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; }
+.plan-fields dt { color: var(--muted); font-size: 0.9rem; }
+.plan-fields dd { margin: 0; white-space: pre-line; }
+
+/* Inicio del jugador */
+.player-day { max-width: 720px; }
+.player-answer .link-btn { margin-top: 12px; }
+.after-list { display: grid; gap: 0; }
+.after-item { padding: 16px 0; }
+.after-item + .after-item { border-top: 1px solid var(--line); }
+.after-item-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.after-item-head h3 { font-size: 1.02rem; }
+.after-item p { margin: 0; }
+.after-item .seen-note { margin-top: 10px; }
+
+/* =========================================================
    Responsive
    ========================================================= */
 @media (max-width: 1100px) {
@@ -462,7 +541,53 @@ input::-webkit-date-and-time-value { text-align: left; }
 }
 
 /* ---------- Móvil y tablet pequeña ---------- */
-@media (max-width: 800px) {
+/* Tablets (iPad en vertical y en horizontal): barra lateral más estrecha y tablas compactas */
+@media (min-width: 801px) and (max-width: 1100px) and (min-height: 521px) {
+  .sidebar { width: 200px; padding: 22px 10px; }
+  .sidebar::after { width: 220px; }
+  .nav-link { padding: 10px 12px; gap: 10px; }
+  .main { padding: 28px 24px 56px; }
+
+  /* Cada fila de tabla: el nombre arriba y los datos en línea debajo */
+  .table-cards thead { display: none; }
+  .table-cards, .table-cards tbody { display: block; }
+  .table-cards tr {
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 28px; position: relative;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .table-cards tbody:last-child tr:last-child { border-bottom: none; }
+  .table-cards td { display: flex; flex-direction: column; gap: 2px; padding: 0; border: none; min-width: 0; font-size: 0.92rem; }
+  .table-cards td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+  .table-cards td:empty { display: none; }
+  .table-cards td.card-title { display: block; flex-basis: 100%; font-size: 1.02rem; padding-right: 84px; }
+  .table-cards td.cell-actions { position: absolute; top: 10px; right: 10px; width: auto; padding: 0; }
+  .table-cards:has(.avatar) tr { padding-left: 64px; }
+  .table-cards:has(.avatar) td.card-title { margin-left: -46px; }
+  .table-cards tr.group-row-title { padding: 0; display: block; }
+  .table-cards tr.group-row-title td { padding: 8px 18px; }
+  .table-cards td.cell-stack { gap: 4px; }
+
+  /* Revisión: nombre y pulgar en la misma línea, respuestas debajo */
+  .review-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who aside' 'body body'; gap: 10px 14px; }
+  .review-who { grid-area: who; }
+  .review-body { grid-area: body; }
+  .review-aside { grid-area: aside; }
+
+  /* Semana: siete columnas estrechas, el texto se ajusta en vez de cortarse */
+  .tg-event { padding: 4px 5px; font-size: 0.7rem; }
+  .tg-event .ev-name { font-size: 0.74rem; overflow-wrap: anywhere; hyphens: auto; }
+  .tg-event .ev-focus { display: none; }
+}
+
+@media (max-width: 800px), (max-height: 520px) and (max-width: 1024px) and (orientation: landscape) {
+  .section-head .btn { display: none; }
+  .review-row { grid-template-columns: 1fr; gap: 10px; padding: 14px 16px; }
+  .review-aside { justify-self: start; }
+  .plan-view { padding: 16px; }
+  .plan-fields { grid-template-columns: 1fr; gap: 2px; }
+  .plan-fields dd + dt { margin-top: 8px; }
+  .panel-pad { padding: 16px; }
+
   :root { font-size: 15px; }
   .date-strip.mobile-only { display: grid; }
   .app { display: block; }
@@ -505,6 +630,8 @@ input::-webkit-date-and-time-value { text-align: left; }
   }
   .tab-link:hover { text-decoration: none; color: #fff; }
   .tab-link.active { background: var(--mustard); color: var(--plum); }
+  /* Con pocas secciones la barra se ajusta a los iconos en vez de separarlos */
+  .tabbar:not(:has(> :nth-child(4))) { width: auto; gap: 22px; padding: 0 9px; }
   .tab-link svg { width: 23px; height: 23px; }
   /* El nombre de la sección queda solo para lectores de pantalla */
   .tab-link span {

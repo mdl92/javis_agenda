@@ -3,16 +3,17 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordRe
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { auth, firestore } from '../firebase'
 import { isDemo } from '../data/db'
-import { APP_NAME } from '../constants'
+import { APP_NAME, ADMIN_UID } from '../constants'
 import { IconEye, IconEyeOff, Logo } from '../components/icons'
 import { Modal, Field } from '../components/ui'
 
 // Usuario que ha entrado, disponible en toda la app con useUser()
-const UserCtx = createContext({ name: '', setName: async () => {} })
+const UserCtx = createContext({ uid: null, name: '', role: null, clientId: null, setName: async () => {} })
 export const useUser = () => useContext(UserCtx)
 
-// Ficha de cada usuario en Firestore: users/{UID} con el campo «name».
-// Se puede crear desde la app o a mano en la consola de Firebase.
+// Ficha de cada usuario en Firestore: users/{UID} con «name», «role»
+// (preparador, entrenador o jugador) y, en los jugadores, «clientId».
+// Las de jugador se crean al dar acceso a la app desde su ficha; las demás, en la consola de Firebase.
 const profileRef = (uid) => doc(firestore, 'users', uid)
 
 // Con Firebase: pide login (email + contraseña) antes de mostrar la app.
@@ -43,15 +44,26 @@ export default function AuthGate({ children }) {
 
   if (user === undefined) return <div className="splash">Cargando la aplicación</div>
   if (!user) return <Login />
+  if (!isDemo && profile === undefined) return <div className="splash">Cargando tu cuenta</div>
 
-  const name = isDemo ? '' : (profile?.name || '').trim()
+  const name = isDemo ? localStorage.getItem('planner-demo-name') || '' : (profile?.name || '').trim()
+  // En modo demo se puede probar otro rol con localStorage «planner-demo-role»
+  const role = isDemo
+    ? localStorage.getItem('planner-demo-role') || 'preparador'
+    : user.uid === ADMIN_UID
+      ? 'preparador'
+      : profile?.role || null
+  const clientId = isDemo ? localStorage.getItem('planner-demo-client') || 'c1' : profile?.clientId || null
+
+  if (!role) return <NoAccess email={user.email} />
+
   const setName = async (value) => {
     if (isDemo || !user.uid) return
     await setDoc(profileRef(user.uid), { name: value, email: user.email || '', updatedAt: Date.now() }, { merge: true })
   }
 
   return (
-    <UserCtx.Provider value={{ name, setName }}>
+    <UserCtx.Provider value={{ uid: user.uid || 'demo', name, role, clientId, setName }}>
       {children}
       {!isDemo && profile !== undefined && !name && askName && (
         <AskNameModal onSave={setName} onClose={() => setAskName(false)} />
@@ -92,6 +104,19 @@ function AskNameModal({ onSave, onClose }) {
         <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
       </Field>
     </Modal>
+  )
+}
+
+// Cuenta que existe en Firebase pero no tiene rol asignado
+function NoAccess({ email }) {
+  return (
+    <div className="login-wrap">
+      <div className="login">
+        <div className="brand"><Logo size={60} /> <span>{APP_NAME}</span></div>
+        <p className="login-sub">Tu cuenta ({email}) todavía no tiene acceso. Pide a tu preparador físico o a tu entrenador de tenis que te den acceso.</p>
+        <button className="btn btn-block" onClick={logout}>Cerrar sesión</button>
+      </div>
+    </div>
   )
 }
 

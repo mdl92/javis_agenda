@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { subscribe, COL } from './db'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { subscribe, subscribeDoc, update, COL } from './db'
+import { kindOf } from '../constants'
 
 // Suscripción a una colección que se actualiza sola al cambiar los datos (con filtros opcionales).
 export function useCollection(name, constraints = []) {
@@ -23,16 +24,44 @@ export function useCollection(name, constraints = []) {
   )
 }
 
+// Suscripción a un único documento (null si no existe, undefined mientras carga)
+export function useDoc(name, id) {
+  const [state, setState] = useState({ key: null, data: undefined, error: null })
+  const key = id ? `${name}/${id}` : null
+  useEffect(() => {
+    if (!id) return
+    return subscribeDoc(
+      name,
+      id,
+      (data) => setState({ key, data, error: null }),
+      (error) => setState({ key, data: null, error }),
+    )
+  }, [name, id, key])
+  return state.key === key ? state : { data: id ? undefined : null, error: null }
+}
+
 const EMPTY = []
 const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'es')
 
 // Ejercicios, clientes y grupos se cargan una sola vez para toda la app.
 const MasterCtx = createContext(null)
 
-export function MasterDataProvider({ children }) {
+// El entrenador de tenis solo carga las fichas de jugador (las reglas no le dejan leer las demás)
+const CLIENTS_FOR = { entrenador: [['kind', '==', 'jugador']] }
+
+export function MasterDataProvider({ role, children }) {
   const exercises = useCollection(COL.exercises)
-  const clients = useCollection(COL.clients)
+  const clients = useCollection(COL.clients, CLIENTS_FOR[role] || [])
   const groups = useCollection(COL.groups)
+
+  // Las fichas creadas antes de existir los tipos pasan a ser de jugador.
+  // Solo lo hace el preparador, una vez por sesión y solo en las fichas sin tipo.
+  const backfilled = useRef(false)
+  useEffect(() => {
+    if (role !== 'preparador' || clients.loading || backfilled.current) return
+    backfilled.current = true
+    clients.data.filter((c) => !c.kind).forEach((c) => update(COL.clients, c.id, { kind: kindOf(c) }).catch(() => {}))
+  }, [role, clients])
 
   const value = useMemo(() => {
     const ex = [...exercises.data].sort(byName)

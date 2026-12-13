@@ -50,7 +50,8 @@ function layoutDay(list) {
   return out
 }
 
-function useIsMobile(query = '(max-width: 800px)') {
+// Mismo criterio que el CSS: móviles en vertical y en horizontal
+function useIsMobile(query = '(max-width: 800px), (max-height: 520px) and (max-width: 1024px) and (orientation: landscape)') {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
     const mq = window.matchMedia(query)

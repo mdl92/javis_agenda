@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore'
 import { getAuth } from 'firebase/auth'
 
-const config = {
+export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
@@ -18,13 +18,13 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 
-export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId)
+export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId)
 
 let firestore = null
 let auth = null
 
 if (isFirebaseConfigured) {
-  const app = initializeApp(config)
+  const app = initializeApp(firebaseConfig)
   // Caché local persistente: la app sigue funcionando con mala cobertura
   // (pista, gimnasio) y sincroniza cuando vuelve la conexión.
   firestore = initializeFirestore(app, {

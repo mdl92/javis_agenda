@@ -128,3 +128,12 @@ export const IconEyeOff = (p) => (
     <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
   </Svg>
 )
+
+
+
+export const IconThumb = (p) => (
+  <Svg {...p}>
+    <path d="M7.5 10.5v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3z" />
+    <path d="M7.5 10.5l3.6-6.3a1.8 1.8 0 0 1 3.3 1.3l-.9 3.9h5a2 2 0 0 1 2 2.4l-1.2 6a2 2 0 0 1-2 1.7H7.5" />
+  </Svg>
+)
