@@ -32,15 +32,25 @@ export default function AuthGate({ children }) {
     })
   }, [])
 
-  // Lee la ficha del usuario y se actualiza si cambia (también si se edita en la consola)
+  // Lee la ficha del usuario y se actualiza si cambia (también si se edita en la consola).
+  // Si no existe, la crea sin rol al entrar por primera vez: así la cuenta aparece en
+  // Firestore (colección users, con su UID como ID) y solo hay que añadirle el campo «role».
   useEffect(() => {
     if (isDemo || !user?.uid) return
+    let created = false
     return onSnapshot(
       profileRef(user.uid),
-      (snap) => setProfile(snap.exists() ? snap.data() : null),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (!snap.exists() && !snap.metadata.fromCache && !created) {
+          created = true
+          setDoc(profileRef(user.uid), { email: user.email || '', createdAt: Date.now() }).catch(() => {})
+        }
+        setProfile(snap.exists() ? snap.data() : null)
+      },
       () => setProfile(null),
     )
-  }, [user?.uid])
+  }, [user?.uid, user?.email])
 
   if (user === undefined) return <div className="splash">Cargando la aplicación</div>
   if (!user) return <Login />
